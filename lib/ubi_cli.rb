@@ -212,6 +212,7 @@ class UbiCli
   end
 
   MIN_PGPASSWORD_VERSION = Gem::Version.new("1.1.0")
+  HEADER_UNSAFE_PGPASSWORD_REGEXP = /[[:cntrl:]]|\A | \z/
   def self.pg_cmd(cmd, desc)
     on("pg").run_on(cmd) do
       desc(desc)
@@ -228,7 +229,10 @@ class UbiCli
           conn_string.user = user
           conn_string.password = nil
         elsif comparable_client_version >= MIN_PGPASSWORD_VERSION
-          pgpassword = conn_string.password
+          pgpassword = URI.decode_uri_component(conn_string.password)
+          if pgpassword.match?(HEADER_UNSAFE_PGPASSWORD_REGEXP)
+            command.raise_failure("Unable to pass the superuser password to #{cmd}, because it contains control characters, or starts or ends with a space. Please reset the superuser password, or use the -U postgres option and enter the password when prompted.")
+          end
           conn_string.password = nil
           headers = {"ubi-pgpassword" => pgpassword}
         else

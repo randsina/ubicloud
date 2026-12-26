@@ -32,6 +32,44 @@ RSpec.describe Clover, "cli pg pg_dumpall" do
     expect(cli_exec(["pg", @ref, "pg_dumpall"], env: {"HTTP_X_UBI_VERSION" => "1.1.0"}, command_pgpassword: @pg.superuser_password)).to eq %W[pg_dumpall -dpostgres://postgres@test-pg.#{@pg.ubid}.pg.example.com:5432/postgres?sslmode=require&channel_binding=require]
   end
 
+  {
+    "ASCII special characters" => "Dummy1!/@%+ :?#&=password",
+    "a literal percent-encoded sequence" => "Dummy1%21password",
+    "non-ASCII characters" => "Dummy1pässwörd€",
+  }.each do |description, superuser_password|
+    it "sends the unencoded password if it contains #{description}" do
+      @pg.update(superuser_password:)
+      expect(cli_exec(["pg", @ref, "pg_dumpall"], env: {"HTTP_X_UBI_VERSION" => "1.1.0"}, command_pgpassword: superuser_password)).to eq %W[pg_dumpall -dpostgres://postgres@test-pg.#{@pg.ubid}.pg.example.com:5432/postgres?sslmode=require&channel_binding=require]
+    end
+  end
+
+  {
+    "contains a line feed" => "Dummy1\npassword",
+    "contains a carriage return" => "Dummy1\rpassword",
+    "contains a null byte" => "Dummy1\0password",
+    "contains a tab" => "Dummy1\tpassword",
+    "contains a delete character" => "Dummy1\x7Fpassword",
+    "ends with a line feed" => "Dummy1password\n",
+    "starts with a space" => " Dummy1password",
+    "ends with a space" => "Dummy1password ",
+  }.each do |description, superuser_password|
+    it "errors without sending the password if it #{description}" do
+      @pg.update(superuser_password:)
+      expect(cli(["pg", @ref, "pg_dumpall"], status: 400, env: {"HTTP_X_UBI_VERSION" => "1.1.0"})).to start_with("! Unable to pass the superuser password to pg_dumpall, because it contains control characters, or starts or ends with a space.")
+      expect(last_response.headers.keys).not_to include("ubi-pgpassword", "ubi-command-execute")
+    end
+  end
+
+  it "supports -U option if the superuser password cannot be sent" do
+    @pg.update(superuser_password: "Dummy1\npassword")
+    expect(cli_exec(["pg", @ref, "-Upostgres", "pg_dumpall"], env: {"HTTP_X_UBI_VERSION" => "1.1.0"})).to eq %W[pg_dumpall -dpostgres://postgres@test-pg.#{@pg.ubid}.pg.example.com:5432/postgres?sslmode=require&channel_binding=require]
+  end
+
+  it "errors if client version is not 1.1.0+ and the superuser password cannot be sent" do
+    @pg.update(superuser_password: "Dummy1\npassword")
+    expect(cli(["pg", @ref, "pg_dumpall"], status: 400, env: {"HTTP_X_UBI_VERSION" => "1.0.0"})).to start_with("! Using the pg pg_dumpall subcommand with your current ubi program is disallowed for security reasons.")
+  end
+
   it "supports -U option for user name" do
     expect(cli_exec(["pg", @ref, "-Ufoo", "pg_dumpall", "-a"])).to eq %W[pg_dumpall -a -dpostgres://foo@test-pg.#{@pg.ubid}.pg.example.com:5432/postgres?sslmode=require&channel_binding=require]
   end
