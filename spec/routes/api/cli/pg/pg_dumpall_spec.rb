@@ -39,4 +39,12 @@ RSpec.describe Clover, "cli pg pg_dumpall" do
   it "supports -d option for database name" do
     expect(cli_exec(["pg", @ref, "-dfoo", "pg_dumpall", "-a"], env: {"HTTP_X_UBI_VERSION" => "1.1.0"}, command_pgpassword: @pg.superuser_password)).to eq %W[pg_dumpall -a -dpostgres://postgres@test-pg.#{@pg.ubid}.pg.example.com:5432/foo?sslmode=require&channel_binding=require]
   end
+
+  it "supports -U option for user name containing special characters" do
+    expect(cli_exec(["pg", @ref, "-Ufoo:bar@example.com", "pg_dumpall"])).to eq %W[pg_dumpall -dpostgres://foo%3Abar%40example.com@test-pg.#{@pg.ubid}.pg.example.com:5432/postgres?sslmode=require&channel_binding=require]
+  end
+
+  it "supports -d option for database name containing special characters" do
+    expect(cli_exec(["pg", @ref, "-dfoo bar#1", "pg_dumpall"], env: {"HTTP_X_UBI_VERSION" => "1.1.0"}, command_pgpassword: @pg.superuser_password)).to eq %W[pg_dumpall -dpostgres://postgres@test-pg.#{@pg.ubid}.pg.example.com:5432/foo%20bar%231?sslmode=require&channel_binding=require]
+  end
 end

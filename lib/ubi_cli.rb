@@ -225,7 +225,7 @@ class UbiCli
         conn_string = URI(pg.connection_string)
         opts = opts[:pg_psql]
         if (user = opts[:username])
-          conn_string.user = user
+          conn_string.user = URI.encode_uri_component(user)
           conn_string.password = nil
         elsif comparable_client_version >= MIN_PGPASSWORD_VERSION
           pgpassword = conn_string.password
@@ -236,7 +236,7 @@ class UbiCli
         end
 
         if (database = opts[:dbname])
-          conn_string.path = "/#{database}"
+          conn_string.path = "/#{URI.encode_uri_component(database)}"
         end
 
         argv = [cmd, *argv, "--", conn_string]

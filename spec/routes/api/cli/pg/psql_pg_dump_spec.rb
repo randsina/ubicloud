@@ -40,5 +40,13 @@ require_relative "../spec_helper"
     it "supports -d option for database name" do
       expect(cli_exec(["pg", @ref, "-dfoo", cmd, "-a"], env: {"HTTP_X_UBI_VERSION" => "1.1.0"}, command_pgpassword: @pg.superuser_password)).to eq %W[#{cmd} -a -- postgres://postgres@test-pg.#{@pg.ubid}.pg.example.com:5432/foo?sslmode=require&channel_binding=require]
     end
+
+    it "supports -U option for user name containing special characters" do
+      expect(cli_exec(["pg", @ref, "-Ufoo:bar@example.com", cmd])).to eq %W[#{cmd} -- postgres://foo%3Abar%40example.com@test-pg.#{@pg.ubid}.pg.example.com:5432/postgres?sslmode=require&channel_binding=require]
+    end
+
+    it "supports -d option for database name containing special characters" do
+      expect(cli_exec(["pg", @ref, "-dfoo bar#1", cmd], env: {"HTTP_X_UBI_VERSION" => "1.1.0"}, command_pgpassword: @pg.superuser_password)).to eq %W[#{cmd} -- postgres://postgres@test-pg.#{@pg.ubid}.pg.example.com:5432/foo%20bar%231?sslmode=require&channel_binding=require]
+    end
   end
 end
